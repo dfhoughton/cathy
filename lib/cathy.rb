@@ -7,11 +7,11 @@ require_relative "cathy/version"
 # added to it. Then you can pick one of the things added to it with a probability proportional to the number
 # of times it has been added.
 class Cathy
-
   ##
   # Create a new distribution. In its initial state, it will always pick nil.
   def initialize
     @heap = []
+    @items = {} # item => index in @heap, so adds of known items are O(1) to locate
     @total = 0
   end
 
@@ -20,15 +20,14 @@ class Cathy
   def pick
     return if @heap.empty?
 
-    amount = rand 0...@total
-    @heap[0].find(amount)
+    @heap[0].find(rand(0...@total))
   end
 
   ##
   # Increment the frequency of this item by one
   def add(item)
     @total += 1
-    if (i = index(item))
+    if (i = @items[item])
       child = @heap[i]
       child.increment!
       loop do
@@ -48,8 +47,9 @@ class Cathy
     else
       # new items require minimal work
       i = @heap.length
-      child = Item.new(item, @heap, i)
+      child = Item.new(item, @heap, @items, i)
       @heap << child
+      @items[item] = i
       child.clear_parents!
     end
   end
@@ -64,9 +64,11 @@ class Cathy
   # Generates a distribution from a map from items to frequencies.
   def self.from_counts(counts)
     heap = []
+    items = {}
     counts.each_with_index do |(item, count), i|
-      c = Item.new(item, heap, i, count)
+      c = Item.new(item, heap, items, i, count)
       heap << c
+      items[item] = i
       loop do
         break if c.index.zero?
 
@@ -83,26 +85,18 @@ class Cathy
     total = counts.values.sum
     new.tap do |obj|
       obj.instance_variable_set :@heap, heap
+      obj.instance_variable_set :@items, items
       obj.instance_variable_set :@total, total
     end
-  end
-
-  private
-
-  # because the heap tends to be sorted from most common to least, a linear
-  # search is reasonably efficient
-  #
-  # this returns the index of an item in the heap
-  def index(item)
-    @heap.index { |c| c.item == item }
   end
 
   # a container for things added
   #
   # items memoize useful counts
   class Item
-    def initialize(item, heap, index, count = 1)
+    def initialize(item, heap, items, index, count = 1)
       @heap = heap
+      @items = items
       @index = index
       @count = count
       @item = item
@@ -110,12 +104,20 @@ class Cathy
 
     # find an item in this subtree given an "amount"
     def find(amount)
-      if amount < left_count
-        left.find(amount)
-      elsif amount < non_right
-        item
-      else
-        right&.find(amount - non_right) || item
+      node = self
+      loop do
+        if amount < node.left_count
+          node = node.left
+        elsif amount < node.non_right
+          return node.item
+        else
+          amount -= node.non_right
+          if (right = node.right)
+            node = right
+          else
+            return node.item
+          end
+        end
       end
     end
 
@@ -126,11 +128,11 @@ class Cathy
     end
 
     def left
-      (@left ||= [heap[index * 2 + 1]])[0]
+      @left ||= heap[index * 2 + 1]
     end
 
     def right
-      (@right ||= [heap[index * 2 + 2]])[0]
+      @right ||= heap[index * 2 + 2]
     end
 
     def sum
@@ -153,6 +155,7 @@ class Cathy
     def move!(new_index)
       @index = new_index
       heap[new_index] = self
+      @items[@item] = new_index
       clear!
     end
 

@@ -7,7 +7,7 @@ require "cathy"
 class ChattyCathy
   # the easy way to begin a conversation
   def self.chat!
-    new.chat
+    new.send(:chat)
   end
 
   private
@@ -81,3 +81,5 @@ class ChattyCathy
     puts "Cathy: It's been good chatting with you!"
   end
 end
+
+ChattyCathy.chat! if __FILE__ == $PROGRAM_NAME

@@ -1,4 +1,50 @@
-module Cathy
+class Cathy
   VERSION: String
-  # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+
+  def initialize: () -> void
+
+  # Draw a sample from the distribution, or nil if the distribution is empty.
+  def pick: () -> untyped
+
+  # Increment the frequency of `item` by one.
+  def add: (untyped item) -> void
+
+  # A map from the items added to their frequencies.
+  def counts: () -> Hash[untyped, Integer]
+
+  # Build a distribution from a map from items to their frequencies.
+  def self.from_counts: (Hash[untyped, Integer] counts) -> Cathy
+
+  class Item
+    attr_reader item: untyped
+    attr_reader count: Integer
+    attr_reader heap: Array[Item]
+    attr_reader index: Integer
+
+    def initialize: (untyped item, Array[Item] heap, Hash[untyped, Integer] items, Integer index, ?Integer count) -> void
+
+    def find: (Integer amount) -> untyped
+
+    def parent: () -> Item?
+
+    def left: () -> Item?
+
+    def right: () -> Item?
+
+    def sum: () -> Integer
+
+    def left_count: () -> Integer
+
+    def right_count: () -> Integer
+
+    def non_right: () -> Integer
+
+    def move!: (Integer new_index) -> void
+
+    def increment!: () -> void
+
+    def clear!: () -> void
+
+    def clear_parents!: () -> void
+  end
 end
